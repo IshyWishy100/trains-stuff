@@ -1,6 +1,18 @@
 import requests
+import configparser
+import os
 
-request_token = "xxx"
+config = configparser.ConfigParser()
+
+if os.path.exists("token.ini"):
+    config.read("token.ini")
+    request_token = config["Token"]["token"]
+else:
+    request_token = input("Please enter your request token.\n> ")
+    with open("token.ini", "w") as f:
+        f.write("[Token]\n")
+        f.write(f"token: {request_token}")
+    print("Request token saved in file token.ini!")
 
 headers = {"Authorization": f"Bearer {request_token}"}
 
