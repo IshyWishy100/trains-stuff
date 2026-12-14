@@ -1,6 +1,11 @@
 import requests
 import configparser
 import os
+from rich.console import Console
+
+from config import *
+
+console = Console()
 
 config = configparser.ConfigParser()
 
@@ -22,13 +27,48 @@ access_token = response.json()['token']
 headers = {"Authorization": f"Bearer {access_token}"}
 
 
-#code = input("enter station CIS code")
-departures = requests.get("https://data.rtt.io/gb-nr/location", headers=headers, params={"code": "VIC"}, timeout=10)
+def check_operator_col(operator):
+    if operator not in special_operators:
+        colour = operator_colours[operator]
+        return f"[bold {colour}]{operator}[/bold {colour}]"
+    else:
+        if operator == "Gatwick Express":
+            return f"[bold #e31220]Gatwick[/bold #e31220] [bold #ffffff]Express[/bold #ffffff]"
 
-services = departures.json()['services']
+
+
+code = input("enter station CRS code: ")
+train_board = requests.get("https://data.rtt.io/gb-nr/location", headers=headers, params={"code": code, "timeWindow": 20}, timeout=10)
+
+services = train_board.json()['services']
+
+departures = []
+arrivals = []
 
 for train in services:
+    departure = False
+    arrival = False
+    
     origin = train['origin'][0]['location']['description']
     destination = train['destination'][0]['location']['description']
+    operator = train['scheduleMetadata']['operator']['name']
+    if "departure" in train['temporalData'].keys():
+        dep = train['temporalData']['departure']
+        actual_dep_time = dep.get('realTimeForecast', dep['scheduleAdvertised'])[11:16]
+        departure = True
+    if "arrival" in train['temporalData'].keys():
+        arr = train['temporalData']['arrival']
+        actual_arr_time = arr.get('realTimeForecast', arr['scheduleAdvertised'])[11:16]
+        arrival = True
 
-    print(f"{origin} -> {destination}")
+    operator_styled = check_operator_col(operator)
+    console.print(operator_styled, end="")
+    print(f" {origin} -> {destination} ")
+    
+    if arrival:
+        print(f"Arrival: {actual_arr_time}")
+    if departure:
+        print(f"Departure: {actual_dep_time}")
+
+    print("")
+
