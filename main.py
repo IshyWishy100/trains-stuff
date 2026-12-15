@@ -2,7 +2,7 @@ import requests
 import configparser
 import os
 from rich.console import Console
-
+from datetime import datetime, timedelta
 from config import *
 
 console = Console()
@@ -61,37 +61,94 @@ train_board = requests.get("https://data.rtt.io/gb-nr/location", headers=headers
 
 try:
     services = train_board.json()['services']
+    trains_exist = True
 except Exception as e:
     print("No trains set to arrive/depart from this station in the selected time window!")
+    trains_exist = False
+
 
 departures = []
 arrivals = []
 
-for train in services:
-    departure = False
-    arrival = False
-    
-    origin = train['origin'][0]['location']['description']
-    destination = train['destination'][0]['location']['description']
-    operator_code = train['scheduleMetadata']['operator']['code']
-    operator_name = train['scheduleMetadata']['operator']['name']
-    if "departure" in train['temporalData'].keys():
-        dep = train['temporalData']['departure']
-        actual_dep_time = dep.get('realTimeForecast', dep['scheduleAdvertised'])[11:16]
-        departure = True
-    if "arrival" in train['temporalData'].keys():
-        arr = train['temporalData']['arrival']
-        actual_arr_time = arr.get('realTimeForecast', arr['scheduleAdvertised'])[11:16]
-        arrival = True
 
-    operator_styled = check_operator_col(operator_code, operator_name)
-    console.print(operator_styled, end="")
-    print(f" {origin} -> {destination} ")
-    
-    if arrival:
-        print(f"Arrival: {actual_arr_time}")
-    if departure:
-        print(f"Departure: {actual_dep_time}")
+if trains_exist:
+    for train in services:
+        departure = False
+        arrival = False
 
-    print("")
+        late_arr = False
+        early_arr = False
+        late_dep = False
+        early_dep = False
+
+        origin = train['origin'][0]['location']['description']
+        destination = train['destination'][0]['location']['description']
+        operator_code = train['scheduleMetadata']['operator']['code']
+        operator_name = train['scheduleMetadata']['operator']['name']
+        if "departure" in train['temporalData'].keys():
+            dep = train['temporalData']['departure']
+            scheduled_dep_time = dep['scheduleAdvertised'][11:16]
+            actual_dep_time = dep.get('realtimeForecast', dep['scheduleAdvertised'])[11:16]
+            departure = True
+        if "arrival" in train['temporalData'].keys():
+            arr = train['temporalData']['arrival']
+            scheduled_arr_time = arr['scheduleAdvertised'][11:16]
+            actual_arr_time = arr.get('realtimeForecast', arr['scheduleAdvertised'])[11:16]
+            arrival = True
+
+        FMT = "%H:%M"
+        if arrival:
+            tdelta_arr = datetime.strptime(actual_arr_time, FMT) - datetime.strptime(scheduled_arr_time, FMT)
+            delay_arr = int(tdelta_arr.total_seconds() // 60)
+            if delay_arr != 0:
+                if delay_arr > 0:
+                    late_arr = True
+                else:
+                    early_arr = True
+
+        if departure:
+            tdelta_dep = datetime.strptime(actual_dep_time, FMT) - datetime.strptime(scheduled_dep_time, FMT)
+            delay_dep = int(tdelta_dep.total_seconds() // 60)
+            if delay_dep != 0:
+                if delay_dep > 0:
+                    late_dep = True
+                else:
+                    early_dep = True
+        
+
+        operator_styled = check_operator_col(operator_code, operator_name)
+        console.print(operator_styled, end="")
+        print(f" {origin} -> {destination} ", end="")
+        if (departure and delay_dep) or (arrival and delay_arr):
+            console.print("Delayed", style="bold red")
+        else:
+            console.print("On Time", style="bold green")
+    
+        if arrival:
+            if late_arr:
+                print("Arrival: ", end="")
+                console.print(f"{scheduled_arr_time}", highlight=False, style="strike", end="")
+                console.print(f" {actual_arr_time} ", highlight=False, style="bold red", end="")
+                console.print(f"({abs(delay_arr)} min late)",highlight=False, style="bold red")
+            elif early_arr:
+                print("Arrival: ", end="")
+                console.print(f"{scheduled_arr_time}", highlight=False, style="strike", end="")
+                console.print(f" {actual_arr_time} ", highlight=False, style="bold green", end="")
+                console.print(f"({abs(delay_arr)} min early)", highlight=False, style="bold green")
+            else:
+                print(f"Arrival: {actual_arr_time}")
+        if departure:
+            if late_dep:
+                print("Departure: ", end="")
+                console.print(f"{scheduled_dep_time}", highlight=False, style="strike", end="")
+                console.print(f" {actual_dep_time} ", highlight=False, style="bold red", end="")
+                console.print(f"({abs(delay_dep)} min late)",highlight=False, style="bold red")
+            elif early_dep:
+                print("Departure: ", end="")
+                console.print(f"{scheduled_dep_time}", highlight=False, style="strike", end="")
+                console.print(f" {actual_dep_time} ", highlight=False, style="bold green", end="")
+                console.print(f"({abs(delay_dep)} min early)",highlight=False, style="bold green")
+            else:
+                print(f"Departure: {actual_dep_time}")
+        print("")
 
