@@ -1,10 +1,18 @@
 import requests
 import configparser
 import os
-from rich.console import Console
-from datetime import datetime, timedelta
-from config import *
 import sys
+
+from datetime import datetime, timedelta
+from rich.console import Console
+from textual.widgets import RichLog, Button, Static, Label, Input
+from textual.containers import Horizontal, Vertical, VerticalScroll, CenterMiddle
+from textual.app import App, ComposeResult
+from textual.screen import Screen
+from textual.theme import Theme
+from textual import events
+from config import *
+
 
 console = Console()
 
@@ -26,6 +34,83 @@ response = requests.get("https://data.rtt.io/api/get_access_token", headers=head
 access_token = response.json()['token']
 
 headers = {"Authorization": f"Bearer {access_token}"}
+
+main_theme = Theme(name="maintheme", primary="#4a9eff")
+
+class MyApp(App):
+    def on_mount(self):
+        self.register_theme(main_theme)
+        self.theme = "maintheme"
+        self.push_screen(MenuScreen())
+
+class SideBar(Static):
+    CSS = """
+    Label {
+        text_wrap: wrap;
+    }
+    """
+    
+    def compose(self) -> ComposeResult:
+        with Vertical():
+            yield Label(content="Enter CRS code for station and time window (in minutes, maximum is 1439)", markup=True)
+            yield Input(placeholder="Enter CRS...",max_length=3, id="crs_code")
+            yield Input(placeholder="Enter time window...",max_length=4, id="time_win",type="integer")
+            yield Button("View Station Board", id="submit-crs", variant="primary")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        global crs_code, time_win
+        
+        if event.button.id == "submit-crs":
+            crs_code = self.query_one("#crs_code", Input).value.strip().upper()
+            time_win = self.query_one("#time_win", Input).value
+
+        fetch_station_data()
+            
+
+class MenuScreen(Screen):
+    CSS = """
+    Button:focus {
+        text-style: bold;
+    }
+    """
+
+    AUTO_FOCUS = ""
+    
+    def compose(self) -> ComposeResult:
+        with CenterMiddle():
+            yield Button(label="View Station Board",variant="primary",id="station_board")
+            yield Button(label="View a Train Route",variant="primary",id="train_route")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "station_board":
+            self.app.push_screen(TrainBoard())
+
+class TrainBoard(Screen):
+    CSS = """
+    .with-border {
+        border: solid green;
+    }
+
+    SideBar {
+        dock: left;
+        width: 30%;
+        height: 100%;
+    }
+
+    Button:focus {
+        text-style: bold;
+    }
+    """
+    
+    def compose(self) -> ComposeResult:
+        yield SideBar(classes="with-border")
+        yield RichLog(highlight=False, markup=True, wrap=True, id="train-board", classes="with-border")
+
+    def on_mount(self) -> None:
+        text_log = self.query_one("#train-board")
+        text_log.styles.background = "black"
+        text_log.write(end_string)
+        
 
 def check_operator_col(code, name):
     if code not in special_operators:
@@ -57,24 +142,15 @@ def view_train_route():
     #GET TO WORK HERE BOZO
     pass
 
-while True:
-    choice = int(input("1) View station board\n2) View a train's route"))
-    if choice == 1:
-        break
-    elif choice == 2:
-        view_train_route()
-        break
-    else:
-        print("Invalid option. Try again.")
-        continue
+def fetch_station_data():
+    pass
 
-time = input("Enter time window: ")
-code = input("enter station CRS code: ")
 try:
-    train_board = requests.get("https://data.rtt.io/gb-nr/location", headers=headers, params={"code": code, "timeWindow": time}, timeout=10)
+    train_board = requests.get("https://data.rtt.io/gb-nr/location", headers=headers, params={"code": crs_code, "timeWindow": time_win}, timeout=10)
 except Exception as e:
     print("Invalid CRS code!")
     sys.exit()
+
 
 try:
     services = train_board.json()['services']
@@ -86,10 +162,11 @@ except Exception as e:
 
 departures = []
 arrivals = []
-
+end_string = ""
 
 if trains_exist:
     for train in services:
+        
         departure = False
         arrival = False
 
@@ -145,39 +222,43 @@ if trains_exist:
         
 
         operator_styled = check_operator_col(operator_code, operator_name)
-        console.print(operator_styled, end="")
-        print(f" {origin} -> {destination} ", end="")
+        end_string += operator_styled
+        end_string += f" {origin} -> {destination} "
         if (departure and late_dep) or (arrival and late_arr):
-            console.print("Delayed", style="bold red")
+            end_string += "[bold #e31220]Delayed[/bold #e31220]"
         elif cancelled:
-            console.print("Cancelled", style="bold red")
+            end_string += "[bold #e31220]Cancelled[/bold #e31220]"
         else:
-            console.print("On Time", style="bold green")
+            end_string += "[bold #15ff00]On Time[/bold #15ff00]"
 
         if arrival:
             if late_arr:
-                print("Arrival: ", end="")
-                console.print(f"{str(scheduled_arr_time)[11:16]}", highlight=False, style="strike", end="")
-                console.print(f" {str(actual_arr_time)[11:16]} ", highlight=False, style="bold red", end="")
-                console.print(f"({abs(delay_arr)} min late)",highlight=False, style="bold red")
+                end_string += "\nArrival: "
+                end_string += f"[strike]{str(scheduled_arr_time)[11:16]}[/strike]"
+                end_string += f"[bold #e31220] {str(actual_arr_time)[11:16]} [/bold #e31220]"
+                end_string += f"[bold #e31220]({abs(delay_arr)} min late)[/bold #e31220]"
             elif early_arr:
                 print("Arrival: ", end="")
-                console.print(f"{str(scheduled_arr_time)[11:16]}", highlight=False, style="strike", end="")
-                console.print(f" {str(actual_arr_time)[11:16]} ", highlight=False, style="bold green", end="")
-                console.print(f"({abs(delay_arr)} min early)", highlight=False, style="bold green")
+                end_string += "\nArrival: "
+                end_string += f"[strike]{str(scheduled_arr_time)[11:16]}[/strike]"
+                end_string += f"[bold #15ff00] {str(actual_arr_time)[11:16]} [/bold #15ff00]"
+                end_string += f"[bold #15ff00]({abs(delay_arr)} min early)[/bold #15ff00]"
             else:
-                print(f"Arrival: {str(actual_arr_time)[11:16]}")
+                end_string += f"\nArrival: {str(actual_arr_time)[11:16]}"
         if departure:
             if late_dep:
-                print("Departure: ", end="")
-                console.print(f"{str(scheduled_dep_time)[11:16]}", highlight=False, style="strike", end="")
-                console.print(f" {str(actual_dep_time)[11:16]} ", highlight=False, style="bold red", end="")
-                console.print(f"({abs(delay_dep)} min late)",highlight=False, style="bold red")
+                end_string += "\nDeparture: "
+                end_string += f"[strike]{str(scheduled_dep_time)[11:16]}[/strike]"
+                end_string += f"[bold #e31220] {str(actual_dep_time)[11:16]} [/bold #e31220]"
+                end_string += f"[bold #e31220]({abs(delay_dep)} min late)[/bold #e31220]"
             elif early_dep:
-                print("Departure: ", end="")
-                console.print(f"{str(scheduled_dep_time)[11:16]}", highlight=False, style="strike", end="")
-                console.print(f" {str(actual_dep_time)[11:16]} ", highlight=False, style="bold green", end="")
-                console.print(f"({abs(delay_dep)} min early)",highlight=False, style="bold green")
+                end_string += "\nDeparture: "
+                end_string += f"[strike]{str(scheduled_dep_time)[11:16]}[/strike]"
+                end_string += f"[bold #15ff00] {str(actual_dep_time)[11:16]} [/bold #15ff00]"
+                end_string += f"[bold #15ff00]({abs(delay_dep)} min early)[/bold #15ff00]"
             else:
-                print(f"Departure: {str(actual_dep_time)[11:16]}")
-        print("")
+                end_string += f"\nDeparture: {str(actual_dep_time)[11:16]}"
+        end_string += "\n\n"
+
+    app = MyApp()
+    app.run()
