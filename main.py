@@ -1,17 +1,27 @@
 import requests
 import configparser
 import os
-import sys
+import csv
 
 from datetime import datetime, timedelta
 from rich.console import Console
-from textual.widgets import RichLog, Button, Static, Label, Input
+from textual.widgets import RichLog, Button, Static, Label, Input, Select, Rule
 from textual.containers import Horizontal, Vertical, VerticalScroll, CenterMiddle, Center
 from textual.app import App, ComposeResult
 from textual.screen import Screen
 from textual.theme import Theme
 from textual import work
 from config import *
+
+operators = [("All", "All")]
+operator_filter = "All"
+
+with open("operators.csv", "r") as f:
+    data = csv.DictReader(f)
+    for line in data:
+        toc = line['code']
+        name = line['long']
+        operators.append((name, toc))
 
 end_string = ""
 
@@ -48,16 +58,31 @@ class SideBar(Static):
     DEFAULT_CSS = """
     SideBar Label {
         width: 100%;
+        color: green;
+    }
+
+    #filters-header {
+        width: 100%;
+        color: green;
     }
     """
     
     def compose(self) -> ComposeResult:
         with Vertical():
-            yield Label(content="Enter CRS code for station and time window (in minutes, maximum is 1439)", markup=True)
+            #======= CRS and Time Window input field =======
+            yield Label(content="Enter CRS code for station and time window (max 1439min)", markup=True)
             yield Input(placeholder="Enter CRS...",max_length=3, id="crs_code")
             yield Input(placeholder="Enter time window...",max_length=4, id="time_win",type="integer")
             with Center():
-                yield Button("View Station Board", id="submit-crs", variant="primary")
+                yield Button("View Station Board", id="submit-crs", variant="primary") 
+
+            yield Rule(line_style="double", orientation="horizontal")
+
+            #======= Filters =======
+            yield Label(content="Filters", id="filters-header")
+            yield Select(options=operators, allow_blank=False, id="operator-to-show")
+            with Center():
+                yield Button("Update filters", id="submit-filters", variant="primary")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         global crs_code, time_win, board_loading
@@ -65,11 +90,12 @@ class SideBar(Static):
         if event.button.id == "submit-crs":
             crs_code = self.query_one("#crs_code", Input).value.strip().upper()
             time_win = self.query_one("#time_win", Input).value
-
             self.screen.start_fetch(crs_code, time_win)
 
-            
-            
+        if event.button.id == "submit-filters":
+            global operator_filter
+            operator_filter = self.query_one("#operator-to-show").value
+
 
 class MenuScreen(Screen):
     CSS = """
@@ -229,8 +255,11 @@ def fetch_station_data(crs, window):
                     late_dep = False
                 else:
                     pass
-    
-
+        if operator_filter != "All":
+            if operator_filter != operator_code:
+                continue
+        else:
+            pass
         operator_styled = check_operator_col(operator_code, operator_name)
         end_string += operator_styled
         end_string += f" {origin} -> {destination} "
