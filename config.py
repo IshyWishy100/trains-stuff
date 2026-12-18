@@ -40,3 +40,4 @@ operator_colours = {
 }
 
 special_operators = ["GX", "ES", "FC", "GN", "HX", "LE", "LR", "LT", "XC", "XM"]
+
