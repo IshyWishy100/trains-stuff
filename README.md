@@ -42,3 +42,7 @@ ___
 API used for live train and station data: Realtime Trains API (https://www.realtimetrains.com)
 Creator of Realtime Trains API: Realtime Trains (https://github.com/realtimetrains)
 List of all train operators used by API (operators.csv): nr-reference-data Github Repo, by Realtime Trains (https://github.com/realtimetrains/nr-reference-data/blob/main/operators.csv)
+
+External Python libraries: Textual and Rich, by Will McGugan (https://github.com/willmcgugan)
+
+JSON file of all UK Network Railway Station identifiers (stations.json): nullpixel (https://github.com/nullpixel), AKA Jamie Bishop (https://github.com/jamiebishop)
