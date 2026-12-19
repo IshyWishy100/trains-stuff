@@ -41,3 +41,17 @@ operator_colours = {
 
 special_operators = ["GX", "ES", "FC", "GN", "HX", "LE", "LR", "LT", "XC", "XM"]
 
+operators = [("All", "All")]
+operator_filter = "All"
+
+status_select_options = [
+    ("All", "All"),
+    ("On Time", "On Time"),
+    ("Delayed", "Delayed"),
+    ("Early", "Early"),
+    ("Cancelled", "Cancelled")
+]
+status_filter = "All"
+
+arr_dep_options = [("All", "All"), ("Departure", "Departure"), ("Arrival", "Arrival")]
+arr_dep_filter = "All"

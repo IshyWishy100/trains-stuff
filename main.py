@@ -2,19 +2,19 @@ import requests
 import configparser
 import os
 import csv
+import json
 
 from datetime import datetime, timedelta
 from rich.console import Console
+from rich.pretty import pprint
 from textual.widgets import RichLog, Button, Static, Label, Input, Select, Rule
 from textual.containers import Horizontal, Vertical, VerticalScroll, CenterMiddle, Center
 from textual.app import App, ComposeResult
 from textual.screen import Screen
 from textual.theme import Theme
 from textual import work
-from config import *
 
-operators = [("All", "All")]
-operator_filter = "All"
+from config import *
 
 with open("operators.csv", "r") as f:
     data = csv.DictReader(f)
@@ -22,6 +22,18 @@ with open("operators.csv", "r") as f:
         toc = line['code']
         name = line['long']
         operators.append((name, toc))
+
+stations = []
+with open("stations.json", "r") as f:
+    content = f.read()
+    content = json.loads(content)
+    for row in content:
+        name = row['name']
+        crs = row['crs']
+        if (name, crs) in stations:
+            pass
+        else:
+            stations.append((name, crs))
 
 end_string = ""
 
@@ -70,8 +82,8 @@ class SideBar(Static):
     def compose(self) -> ComposeResult:
         with Vertical():
             #======= CRS and Time Window input field =======
-            yield Label(content="Enter CRS code for station and time window (max 1439min)", markup=True)
-            yield Input(placeholder="Enter CRS...",max_length=3, id="crs_code")
+            yield Label(content="Select station and enter time window (max 1439min)", markup=True)
+            yield Select(options=stations, prompt="Select station...", id="crs_code")
             yield Input(placeholder="Enter time window...",max_length=4, id="time_win",type="integer")
             with Center():
                 yield Button("View Station Board", id="submit-crs", variant="primary") 
@@ -80,7 +92,12 @@ class SideBar(Static):
 
             #======= Filters =======
             yield Label(content="Filters", id="filters-header")
+            yield Label(content="\nFilter by operator")
             yield Select(options=operators, allow_blank=False, id="operator-to-show")
+            yield Label(content="\nFilter by status")
+            yield Select(options=status_select_options, allow_blank=False, id="status-to-show")
+            yield Label(content="\nFilter by arrival or departure")
+            yield Select(options=arr_dep_options, allow_blank=False, id="arr-dep-to-show")
             with Center():
                 yield Button("Update filters", id="submit-filters", variant="primary")
 
@@ -88,13 +105,16 @@ class SideBar(Static):
         global crs_code, time_win, board_loading
         
         if event.button.id == "submit-crs":
-            crs_code = self.query_one("#crs_code", Input).value.strip().upper()
+            crs_code = self.query_one("#crs_code").value
             time_win = self.query_one("#time_win", Input).value
             self.screen.start_fetch(crs_code, time_win)
 
         if event.button.id == "submit-filters":
-            global operator_filter
+            global operator_filter, status_filter, arr_dep_filter
+
             operator_filter = self.query_one("#operator-to-show").value
+            status_filter = self.query_one("#status-to-show").value
+            arr_dep_filter = self.query_one("#arr-dep-to-show").value
 
 
 class MenuScreen(Screen):
@@ -255,11 +275,42 @@ def fetch_station_data(crs, window):
                     late_dep = False
                 else:
                     pass
+
+        #Skips the rest of the code and loop starts next iteration if conditions set by filter do not apply to the current train (based on train operator)
         if operator_filter != "All":
             if operator_filter != operator_code:
                 continue
         else:
             pass
+
+        #Skips the rest of the code and loop starts next iteration if conditions set by filter do not apply to the current train (based on timing status)
+        match status_filter:
+            case "All":
+                pass
+            case "On Time":
+                if (departure and late_dep) or (arrival and late_arr) or cancelled:
+                    continue
+            case "Delayed":
+                if not ((late_dep and departure) or (late_arr and arrival)) or cancelled:
+                    continue
+            case "Early":
+                if not ((departure and early_dep) or (early_arr and arrival)) or cancelled:
+                    continue
+            case "Cancelled":
+                if not cancelled:
+                    continue
+
+        #Skips the rest of the code and loop starts next iteration if conditions set by filter do not apply to the current train (based on whether train is an an arrival or a departure)
+        match arr_dep_filter:
+            case "All":
+                pass
+            case "Arrival":
+                if not arrival:
+                    continue
+            case "Departure":
+                if not departure:
+                    continue
+
         operator_styled = check_operator_col(operator_code, operator_name)
         end_string += operator_styled
         end_string += f" {origin} -> {destination} "
