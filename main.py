@@ -66,14 +66,9 @@ class MyApp(App):
         self.theme = "maintheme"
         self.push_screen(MenuScreen())
 
-class SideBar(Static):
+class StationSideBar(Static):
     DEFAULT_CSS = """
-    SideBar Label {
-        width: 100%;
-        color: green;
-    }
-
-    #filters-header {
+    StationSideBar Label {
         width: 100%;
         color: green;
     }
@@ -88,36 +83,43 @@ class SideBar(Static):
             with Center():
                 yield Button("View Station Board", id="submit-crs", variant="primary") 
 
-            yield Rule(line_style="double", orientation="horizontal")
-
-            #======= Filters =======
-            yield Label(content="Filters", id="filters-header")
-            yield Label(content="\nFilter by operator")
-            yield Select(options=operators, allow_blank=False, id="operator-to-show")
-            yield Label(content="\nFilter by status")
-            yield Select(options=status_select_options, allow_blank=False, id="status-to-show")
-            yield Label(content="\nFilter by arrival or departure")
-            yield Select(options=arr_dep_options, allow_blank=False, id="arr-dep-to-show")
-            yield Label(content="\nFilter by station")
-            
-            with Center():
-                yield Button("Update filters", id="submit-filters", variant="primary")
-
     def on_button_pressed(self, event: Button.Pressed) -> None:
         global crs_code, time_win, board_loading
-        
         if event.button.id == "submit-crs":
             crs_code = self.query_one("#crs_code").value
             time_win = self.query_one("#time_win", Input).value
             self.screen.start_fetch(crs_code, time_win)
 
+class FilterSideBar(Static):
+    DEFAULT_CSS = """
+        FilterSideBar Label {
+            width: 100%;
+            color: green;
+        }
+    
+        #filters-header {
+            width: 100%;
+            color: green;
+        }
+        """
+
+    def compose(self) -> ComposeResult:
+        yield Label(content="Filters", id="filters-header")
+        yield Label(content="\nFilter by operator")
+        yield Select(options=operators, allow_blank=False, id="operator-to-show")
+        yield Label(content="\nFilter by status")
+        yield Select(options=status_select_options, allow_blank=False, id="status-to-show")
+        yield Label(content="\nFilter by arrival or departure")
+        yield Select(options=arr_dep_options, allow_blank=False, id="arr-dep-to-show")
+        with Center():
+            yield Button("Update filters", id="submit-filters", variant="primary")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "submit-filters":
             global operator_filter, status_filter, arr_dep_filter
-
             operator_filter = self.query_one("#operator-to-show").value
             status_filter = self.query_one("#status-to-show").value
             arr_dep_filter = self.query_one("#arr-dep-to-show").value
-
 
 class MenuScreen(Screen):
     CSS = """
@@ -143,19 +145,31 @@ class TrainBoard(Screen):
         border: solid green;
     }
 
-    SideBar {
+    .dock {
         dock: left;
-        width: 30%;
+        width: 36%;
         height: 100%;
     }
 
     Button:focus {
         text-style: bold;
     }
+
+    StationSideBar {
+        height: 37%;
+    }
+
+    FilterSideBar {
+        height: 63%;
+    }
     """
+
+    AUTO_FOCUS = ""
     
     def compose(self) -> ComposeResult:
-        yield SideBar(classes="with-border")
+        with Vertical(classes="dock"):
+            yield StationSideBar(classes="with-border", id="station-sidebar")
+            yield FilterSideBar(classes="with-border", id="filter-sidebar")
         yield RichLog(highlight=False, markup=True, wrap=True, id="train-board", classes="with-border", auto_scroll=False)
 
     def on_mount(self) -> None:
@@ -254,13 +268,13 @@ def fetch_station_data(crs, window):
         late_dep = False
         early_dep = False
 
-        stops = []
+        #stops = []
 
         origin = train['origin'][0]['location']['description']
         destination = train['destination'][0]['location']['description']
         operator_code = train['scheduleMetadata']['operator']['code']
         operator_name = train['scheduleMetadata']['operator']['name']
-        train_uid = train['scheduleMetadata']['uniqueIdentity']
+        #train_uid = train['scheduleMetadata']['uniqueIdentity']
         '''
         try:
             stops_reqst = requests.get("https://data.rtt.io/rtt/service", headers=headers, timeout=10, params={"uniqueIdentity": train_uid}).json()
@@ -389,6 +403,8 @@ def fetch_station_data(crs, window):
                 end_string += f"\nDeparture: {str(actual_dep_time)[11:16]}"
         end_string += "\n\n"
 
+    if end_string == "":
+        return "[bold #e31220]No trains match the selected filters[/bold #e31220]"
     return end_string
 
 app = MyApp()
