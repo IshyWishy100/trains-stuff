@@ -98,6 +98,8 @@ class SideBar(Static):
             yield Select(options=status_select_options, allow_blank=False, id="status-to-show")
             yield Label(content="\nFilter by arrival or departure")
             yield Select(options=arr_dep_options, allow_blank=False, id="arr-dep-to-show")
+            yield Label(content="\nFilter by station")
+            
             with Center():
                 yield Button("Update filters", id="submit-filters", variant="primary")
 
@@ -207,19 +209,40 @@ def check_operator_col(code, name):
 def view_train_route():
     #GET TO WORK HERE BOZO
     pass
+'''
+train_board = requests.get("https://data.rtt.io/gb-nr/location", headers=headers, params={"code": "EUS", "timeWindow": 180}, timeout=10)
+
+
+
+reqst = requests.get("https://data.rtt.io/rtt/service", headers=headers, params={"uniqueIdentity": "gb-nr:X41136:2026-12-22"}, timeout=10).json()
+pprint(reqst)
+stops = reqst['service']['locations']
+for stop in stops:
+    print(stop['location']['description'])
+
+quit()'''
+
 
 def fetch_station_data(crs, window):
     try:
         train_board = requests.get("https://data.rtt.io/gb-nr/location", headers=headers, params={"code": crs, "timeWindow": window}, timeout=10)
+        if train_board == 429:
+            return "[bold #e31220]Rate limit exceeded (err:tb)[/bold #e31220]"
     except Exception as e:
         return f"[bold #e31220]Server failed to connect[/bold #e31220]"
 
+    
 
     try:
         services = train_board.json()['services']
+        if services == 429:
+            return "[bold #e31220]Rate limit exceeded (err:s)[/bold #e31220]"
     except Exception as e:
         return f"[bold #e31220]No trains found, or invalid CRS code[/bold #e31220]"
     end_string = ""
+
+    
+
 
     for train in services:
         
@@ -231,11 +254,28 @@ def fetch_station_data(crs, window):
         late_dep = False
         early_dep = False
 
+        stops = []
+
         origin = train['origin'][0]['location']['description']
         destination = train['destination'][0]['location']['description']
         operator_code = train['scheduleMetadata']['operator']['code']
         operator_name = train['scheduleMetadata']['operator']['name']
+        train_uid = train['scheduleMetadata']['uniqueIdentity']
+        '''
+        try:
+            stops_reqst = requests.get("https://data.rtt.io/rtt/service", headers=headers, timeout=10, params={"uniqueIdentity": train_uid}).json()
+            if stops_reqst.status_code == 429:
+                return "[bold #e31220]Rate limit exceeded (err:sr)[/bold #e31220]"
+        except Exception as e:
+            pass
 
+        stops_reqst = stops_reqst['service']['locations']
+
+        for stop in stops_reqst:
+            stop_crs = stop['location']['shortCodes'][0]
+            stop_name = stop['location']['description']
+            stops.append((stop_name, stop_crs))
+        '''
 
         if "departure" in train['temporalData'].keys():
             dep = train['temporalData']['departure']
