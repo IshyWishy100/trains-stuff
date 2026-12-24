@@ -3,10 +3,13 @@ import configparser
 import os
 import csv
 import json
-
 from datetime import datetime, timedelta
+
 from rich.console import Console
 from rich.pretty import pprint
+from rich.align import Align
+from rich.tree import Tree
+
 from textual.widgets import RichLog, Button, Static, Label, Input, Select, Rule
 from textual.containers import Horizontal, Vertical, VerticalScroll, CenterMiddle, Center
 from textual.app import App, ComposeResult
@@ -36,6 +39,8 @@ with open("stations.json", "r") as f:
             stations.append((name, crs))
 
 end_string = ""
+
+route_tree = None
 
 console = Console()
 
@@ -121,10 +126,35 @@ class FilterSideBar(Static):
             status_filter = self.query_one("#status-to-show").value
             arr_dep_filter = self.query_one("#arr-dep-to-show").value
 
+class RouteSideBar(Static):
+    DEFAULT_CSS = """
+        Label {
+            width: 100%;
+            color: green;
+        }
+        """
+
+    def compose(self) -> ComposeResult:
+        yield Label(content="Enter train service UID")
+        yield Input(placeholder="Enter service UID...", InputType="text",)
+        with Center():
+            yield Button("View route", id="submit-uid", variant="primary")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "submit-uid":
+            global service_uid
+            service_uid = self.query_one("#submit-uid").value
+            self.screen.
+            
+
 class MenuScreen(Screen):
     CSS = """
     Button:focus {
         text-style: bold;
+    }
+
+    Button {
+        margin: 2;
     }
     """
 
@@ -138,6 +168,46 @@ class MenuScreen(Screen):
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "station_board":
             self.app.push_screen(TrainBoard())
+        if event.button.id == "train_route":
+            self.app.push_screen(TrainRoute())
+
+class TrainRoute(Screen):
+    CSS = """
+    .with-border {
+        border: solid green;
+    }
+
+    .dock {
+        dock: left;
+        width: 36%;
+        height: 100%;
+    }
+
+    Button:focus {
+        text-style: bold;
+    }
+    """
+
+    AUTO_FOCUS = ""
+
+    def compose(self) -> ComposeResult:
+        yield RouteSideBar(classes="with-border dock")
+        yield RichLog(highlight=False, markup=True, wrap=True, id="train-route", classes="with-border", auto_scroll=False)
+
+    @work(thread=True, exclusive=True)
+    def fetch_route(self, uid):
+        route_tree = fetch_train_data(uid)
+        self.app.call_from_thread(self.show_route)
+
+    def show_route(self, tree):
+        pass
+
+    def show_station_data(self, text):
+        log = self.query_one("#train-route", RichLog)
+        log.clear()
+        log.write(text)
+        log.loading = False
+        log.scroll_home()
 
 class TrainBoard(Screen):
     CSS = """
@@ -223,11 +293,8 @@ def check_operator_col(code, name):
 def view_train_route():
     #GET TO WORK HERE BOZO
     pass
+
 '''
-train_board = requests.get("https://data.rtt.io/gb-nr/location", headers=headers, params={"code": "EUS", "timeWindow": 180}, timeout=10)
-
-
-
 reqst = requests.get("https://data.rtt.io/rtt/service", headers=headers, params={"uniqueIdentity": "gb-nr:X41136:2026-12-22"}, timeout=10).json()
 pprint(reqst)
 stops = reqst['service']['locations']
@@ -235,6 +302,26 @@ for stop in stops:
     print(stop['location']['description'])
 
 quit()'''
+
+def fetch_train_data(uid):
+    try:
+        train_route = requests.get("https://data.rtt.io/rtt/service", headers=headers, params={"uniqueIdentity": uid} ,timeout=10).json()
+        if train_route == 429:
+            return "[bold #e31220]Rate limit exceeded (err:tr)[/bold #e31220]"
+    except Exception as e:
+        return f"[bold #e31220]Server failed to connect[/bold #e31220]"
+
+    stops_arr = []
+    stops = train_route['service']['locations']
+    for stop in stops:
+        stop_name = stop['location']['description']
+        stop_crs = stop['location']['codes']
+        stops_arr.append((stop_name, stop_crs))
+
+    route = Tree(stops_arr[0][0])
+    for stop in range(1, len(stops_arr)):
+        route.add(stop[0])
+    return route
 
 
 def fetch_station_data(crs, window):
