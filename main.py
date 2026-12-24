@@ -40,7 +40,7 @@ with open("stations.json", "r") as f:
 
 end_string = ""
 
-route_tree = None
+route_tree = ""
 
 console = Console()
 
@@ -89,7 +89,7 @@ class StationSideBar(Static):
                 yield Button("View Station Board", id="submit-crs", variant="primary") 
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
-        global crs_code, time_win, board_loading
+        global crs_code, time_win
         if event.button.id == "submit-crs":
             crs_code = self.query_one("#crs_code").value
             time_win = self.query_one("#time_win", Input).value
@@ -136,15 +136,15 @@ class RouteSideBar(Static):
 
     def compose(self) -> ComposeResult:
         yield Label(content="Enter train service UID")
-        yield Input(placeholder="Enter service UID...", InputType="text",)
+        yield Input(placeholder="Enter service UID...", id="uid")
         with Center():
             yield Button("View route", id="submit-uid", variant="primary")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "submit-uid":
             global service_uid
-            service_uid = self.query_one("#submit-uid").value
-            self.screen.
+            service_uid = self.query_one("#uid").value
+            self.screen.fetch_route(service_uid)
             
 
 class MenuScreen(Screen):
@@ -194,18 +194,20 @@ class TrainRoute(Screen):
         yield RouteSideBar(classes="with-border dock")
         yield RichLog(highlight=False, markup=True, wrap=True, id="train-route", classes="with-border", auto_scroll=False)
 
+    def on_mount(self) -> None:
+        tree_log = self.query_one("#train-route")
+        tree_log.styles.background = "black"
+        tree_log.write(route_tree)
+
     @work(thread=True, exclusive=True)
     def fetch_route(self, uid):
         route_tree = fetch_train_data(uid)
-        self.app.call_from_thread(self.show_route)
+        self.app.call_from_thread(self.show_route, route_tree)
 
     def show_route(self, tree):
-        pass
-
-    def show_station_data(self, text):
         log = self.query_one("#train-route", RichLog)
         log.clear()
-        log.write(text)
+        log.write(tree)
         log.loading = False
         log.scroll_home()
 
@@ -290,10 +292,6 @@ def check_operator_col(code, name):
         elif code == "XM":
             return f"[bold #0dff00]Christmas[/bold #0dff00] [bold #ff0000]Special[/bold #ff0000]"
 
-def view_train_route():
-    #GET TO WORK HERE BOZO
-    pass
-
 '''
 reqst = requests.get("https://data.rtt.io/rtt/service", headers=headers, params={"uniqueIdentity": "gb-nr:X41136:2026-12-22"}, timeout=10).json()
 pprint(reqst)
@@ -315,12 +313,12 @@ def fetch_train_data(uid):
     stops = train_route['service']['locations']
     for stop in stops:
         stop_name = stop['location']['description']
-        stop_crs = stop['location']['codes']
+        stop_crs = stop['location']['shortCodes']
         stops_arr.append((stop_name, stop_crs))
 
     route = Tree(stops_arr[0][0])
-    for stop in range(1, len(stops_arr)):
-        route.add(stop[0])
+    for i in range(1, len(stops_arr)):
+        route.add(stops_arr[i][0])
     return route
 
 
@@ -361,7 +359,7 @@ def fetch_station_data(crs, window):
         destination = train['destination'][0]['location']['description']
         operator_code = train['scheduleMetadata']['operator']['code']
         operator_name = train['scheduleMetadata']['operator']['name']
-        #train_uid = train['scheduleMetadata']['uniqueIdentity']
+        train_uid = train['scheduleMetadata']['uniqueIdentity']
         '''
         try:
             stops_reqst = requests.get("https://data.rtt.io/rtt/service", headers=headers, timeout=10, params={"uniqueIdentity": train_uid}).json()
@@ -488,6 +486,9 @@ def fetch_station_data(crs, window):
                 end_string += f"[bold #15ff00]({abs(delay_dep)} min early)[/bold #15ff00]"
             else:
                 end_string += f"\nDeparture: {str(actual_dep_time)[11:16]}"
+
+        #end_string += f"\nUnique Identity: {train_uid}"
+        
         end_string += "\n\n"
 
     if end_string == "":
