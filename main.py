@@ -38,7 +38,7 @@ with open("stations.json", "r") as f:
         else:
             stations.append((name, crs))
 
-end_string = ""
+end_string = []
 
 route_tree = ""
 
@@ -259,11 +259,26 @@ class TrainBoard(Screen):
         self.app.call_from_thread(self.show_station_data, text)
 
     def show_station_data(self, text):
+        global button_count
         log = self.query_one("#train-board", RichLog)
         log.clear()
+        button_count = 0
+        for item in text:
+            count += 1
+            if item != "[BUTTON]":
+                log.write(item)
+            else:
+                log.mount(Center(Button(label="Copy ID",variant="primary",id=f"button-{count}")))
         log.write(text)
         log.loading = False
         log.scroll_home()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        global button_count
+        for i in range(button_count):
+            if event.button.id == f"button-{i}":
+                self.app.copy_to_clipboard(uid_dict[i])
+                self.notify("Train unique identity copied!")
         
 
 def check_operator_col(code, name):
@@ -323,27 +338,34 @@ def fetch_train_data(uid):
 
 
 def fetch_station_data(crs, window):
+    global uid_dict
+    
+    uid_dict = {}
+    uid_dict_count = 0
+    
     try:
         train_board = requests.get("https://data.rtt.io/gb-nr/location", headers=headers, params={"code": crs, "timeWindow": window}, timeout=10)
-        if train_board == 429:
+        if train_board.status_code == 429:
             return "[bold #e31220]Rate limit exceeded (err:tb)[/bold #e31220]"
     except Exception as e:
         return f"[bold #e31220]Server failed to connect[/bold #e31220]"
-
     
 
     try:
         services = train_board.json()['services']
-        if services == 429:
+        if services.status_code == 429:
             return "[bold #e31220]Rate limit exceeded (err:s)[/bold #e31220]"
     except Exception as e:
         return f"[bold #e31220]No trains found, or invalid CRS code[/bold #e31220]"
-    end_string = ""
-
-    
+    end_string = []
 
 
     for train in services:
+
+        if uid_dict_count > 0:
+            pass
+        else:
+            uid_dict_count += 1
         
         departure = False
         arrival = False
@@ -451,49 +473,53 @@ def fetch_station_data(crs, window):
                     continue
 
         operator_styled = check_operator_col(operator_code, operator_name)
-        end_string += operator_styled
-        end_string += f" {origin} -> {destination} "
+        end_string.append(operator_styled)
+        end_string.append( f" {origin} -> {destination} ")
         if (departure and late_dep) or (arrival and late_arr):
-            end_string += "[bold #e31220]Delayed[/bold #e31220]"
+            end_string.append("[bold #e31220]Delayed[/bold #e31220]")
         elif cancelled:
-            end_string += "[bold #e31220]Cancelled[/bold #e31220]"
+            end_string.append("[bold #e31220]Cancelled[/bold #e31220]")
         else:
-            end_string += "[bold #15ff00]On Time[/bold #15ff00]"
+            end_string.append("[bold #15ff00]On Time[/bold #15ff00]")
 
         if arrival:
             if late_arr:
-                end_string += "\nArrival: "
-                end_string += f"[strike]{str(scheduled_arr_time)[11:16]}[/strike]"
-                end_string += f"[bold #e31220] {str(actual_arr_time)[11:16]} [/bold #e31220]"
-                end_string += f"[bold #e31220]({abs(delay_arr)} min late)[/bold #e31220]"
+                end_string.append("\nArrival: ")
+                end_string.append(f"[strike]{str(scheduled_arr_time)[11:16]}[/strike]")
+                end_string.append(f"[bold #e31220] {str(actual_arr_time)[11:16]} [/bold #e31220]")
+                end_string.append(f"[bold #e31220]({abs(delay_arr)} min late)[/bold #e31220]")
             elif early_arr:
-                end_string += "\nArrival: "
-                end_string += f"[strike]{str(scheduled_arr_time)[11:16]}[/strike]"
-                end_string += f"[bold #15ff00] {str(actual_arr_time)[11:16]} [/bold #15ff00]"
-                end_string += f"[bold #15ff00]({abs(delay_arr)} min early)[/bold #15ff00]"
+                end_string.append("\nArrival: ")
+                end_string.append(f"[strike]{str(scheduled_arr_time)[11:16]}[/strike]")
+                end_string.append(f"[bold #15ff00] {str(actual_arr_time)[11:16]} [/bold #15ff00]")
+                end_string.append(f"[bold #15ff00]({abs(delay_arr)} min early)[/bold #15ff00]")
             else:
-                end_string += f"\nArrival: {str(actual_arr_time)[11:16]}"
+                end_string.append(f"\nArrival: {str(actual_arr_time)[11:16]}")
         if departure:
             if late_dep:
-                end_string += "\nDeparture: "
-                end_string += f"[strike]{str(scheduled_dep_time)[11:16]}[/strike]"
-                end_string += f"[bold #e31220] {str(actual_dep_time)[11:16]} [/bold #e31220]"
-                end_string += f"[bold #e31220]({abs(delay_dep)} min late)[/bold #e31220]"
+                end_string.append("\nDeparture: ")
+                end_string.append(f"[strike]{str(scheduled_dep_time)[11:16]}[/strike]")
+                end_string.append(f"[bold #e31220] {str(actual_dep_time)[11:16]} [/bold #e31220]")
+                end_string.append(f"[bold #e31220]({abs(delay_dep)} min late)[/bold #e31220]")
             elif early_dep:
-                end_string += "\nDeparture: "
-                end_string += f"[strike]{str(scheduled_dep_time)[11:16]}[/strike]"
-                end_string += f"[bold #15ff00] {str(actual_dep_time)[11:16]} [/bold #15ff00]"
-                end_string += f"[bold #15ff00]({abs(delay_dep)} min early)[/bold #15ff00]"
+                end_string.append("\nDeparture: ")
+                end_string.append(f"[strike]{str(scheduled_dep_time)[11:16]}[/strike]")
+                end_string.append(f"[bold #15ff00] {str(actual_dep_time)[11:16]} [/bold #15ff00]")
+                end_string.append(f"[bold #15ff00]({abs(delay_dep)} min early)[/bold #15ff00]")
             else:
-                end_string += f"\nDeparture: {str(actual_dep_time)[11:16]}"
+                end_string.append(f"\nDeparture: {str(actual_dep_time)[11:16]}")
 
-        #end_string += f"\nUnique Identity: {train_uid}"
+        end_string.append(f"\nUnique Identity: {train_uid}")
+
+        uid_dict[uid_dict_count] = train_uid
         
-        end_string += "\n\n"
+        end_string.append("[BUTTON]")
 
-    if end_string == "":
+
+
+    if end_string == []:
         return "[bold #e31220]No trains match the selected filters[/bold #e31220]"
-    return end_string
+    return end_string, uid_dict
 
 app = MyApp()
 app.run()
