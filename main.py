@@ -38,7 +38,7 @@ with open("stations.json", "r") as f:
         else:
             stations.append((name, crs))
 
-end_string = []
+end_string = ""
 
 route_tree = ""
 
@@ -264,7 +264,7 @@ class TrainBoard(Screen):
         log.clear()
         button_count = 0
         for item in text:
-            count += 1
+            button_count += 1
             if item != "[BUTTON]":
                 log.write(item)
             else:
