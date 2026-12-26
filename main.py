@@ -268,7 +268,7 @@ class TrainBoard(Screen):
             if item != "[BUTTON]":
                 log.write(item)
             else:
-                log.mount(Center(Button(label="Copy ID",variant="primary",id=f"button-{count}")))
+                log.mount(Center(Button(label="Copy ID",variant="primary",id=f"button-{button_count}")))
         log.write(text)
         log.loading = False
         log.scroll_home()
