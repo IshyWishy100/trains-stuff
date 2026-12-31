@@ -9,17 +9,9 @@ ___
 This is a CLI app built in Python where you can fetch the train board data for any National Railway station in the UK for up to 23hr 59min into the future. You can also look up the Service UID for any train, and it will show a detailed route plan for that train. It has a fancy layout, fancy colours and even fancier widgets and buttons.
 ___
 ### HOW DO I USE IT? ###
-At the moment, there is no .exe file... **BUT** once the project is finished, a downloadable executable file will be available. If you want to test it out, the most updated commit *should* be mostly bug-free, but if not then try the most recent commit that works. Or try any older ones. I don't care. 
+All you need to do is go to the dist folder in the repository and download `Terminal Trains.exe`. Don't open it yet though.
 
-To run the app, first you need to download the following files:
-- `main.py`
-- `config.py`
-- `operators.csv`
-- `stations.json`
-
-Got those downloaded? Good. Now put them in a separate folder, maybe name it something like 'Terminal Train App' or 'Funky Colourul Boxes with Timings and Train Destinations'. Your choice, though. Make sure they are all in the same folder. **The. Same. Folder.**
-
-Nice. Now head over to the [Realtime Trains API](https://api-portal.rtt.io/welcome/) account login portal. Register for a new account if you don't have one already. Verify your email address etc etc. Once signed in, zip on back to the [Realtime Trains API](https://api-portal.rtt.io/welcome/) and press "Request new token". Read and accept the terms and conditions, then press "Request token" again, and it should take you to the API Dashboard. Here, you can view all your API tokens. For now, click on the one you just created.
+Done that? Nice. Now head over to the [Realtime Trains API](https://api-portal.rtt.io/welcome/) account login portal. Register for a new account if you don't have one already. Verify your email address etc etc. Once signed in, zip on back to the [Realtime Trains API](https://api-portal.rtt.io/welcome/) and press "Request new token". Read and accept the terms and conditions, then press "Request token" again, and it should take you to the API Dashboard. Here, you can view all your API tokens. For now, click on the one you just created.
 
 Welcome to the Token Detais menu! It should look like this screenshot (sensitive info redacted for privacy):
 ![Redacted Screenshot of Token Details menu](screenshots/setup_instructions/token_details.png)
@@ -28,9 +20,9 @@ The thing you want to make a note of is the long string of text in this section 
 ![Redacted close up screenshot of request token](screenshots/setup_instructions/request_token_arrows.png)
 Click the copy button to save that long string. This is your 'Request Token', which you will need later. Keep it handy!
 
-Almost there now. Go back to your folder, open `main.py` in a Python-supporting IDE (VSCode, PyCharm, hell even Python IDLE), and run it. Personally, I'd recommend VSCode.
+Almost there now. Go back to your folder, open `Terminal Trains.exe`.
 
-On the first time you run `main.py` on your device/in that folder, the program will ask you to input your Realtime Trains API request token into the terminal. Remember that thing you copied earlier? That was the request token. Ok, now remember. Get it right this first time. Don't screw up the ctrl+v. Come on. You can do this.
+On the first time you run `Terminal Trains.exe` on your device/in that folder, the program will ask you to input your Realtime Trains API request token into the terminal. Remember that thing you copied earlier? That was the request token. Ok, now remember. Get it right this first time. Don't screw up the ctrl+v. Come on. You can do this.
 
 ...entered it into the terminal?
 
