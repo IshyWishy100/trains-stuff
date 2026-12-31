@@ -3,7 +3,9 @@ import configparser
 import os
 import csv
 import json
+import sys
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from rich.console import Console
 from rich.pretty import pprint
@@ -19,7 +21,9 @@ from textual import work
 
 from config import *
 
-with open("operators.csv", "r") as f:
+base = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
+
+with open(base / "operators.csv", "r") as f:
     data = csv.DictReader(f)
     for line in data:
         toc = line['code']
@@ -27,7 +31,7 @@ with open("operators.csv", "r") as f:
         operators.append((name, toc))
 
 stations = []
-with open("stations.json", "r") as f:
+with open(base / "stations.json", "r") as f:
     content = f.read()
     content = json.loads(content)
     for row in content:
@@ -46,12 +50,14 @@ console = Console()
 
 config = configparser.ConfigParser()
 
-if os.path.exists("token.ini"):
-    config.read("token.ini")
+token_file = Path.home() / "token.ini"
+
+if os.path.exists(token_file):
+    config.read(token_file)
     request_token = config["Token"]["token"]
 else:
     request_token = input("Please enter your request token.\n> ")
-    with open("token.ini", "w") as f:
+    with open(token_file, "w") as f:
         f.write("[Token]\n")
         f.write(f"token: {request_token}")
     print("Request token saved in file token.ini!")

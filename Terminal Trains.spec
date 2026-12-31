@@ -5,7 +5,7 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[],
+    datas=[('operators.csv', '.'), ('stations.json', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
